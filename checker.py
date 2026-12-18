@@ -133,6 +133,16 @@ def components(claim: str) -> list[str]:
     return result
 
 
+def component_label(part: str, claim: str) -> str:
+    """Use the original noun phrase for a shared-subject component."""
+    first = _VERB.fullmatch(claim.rstrip(".!?"))
+    if first:
+        prefix = first.group(1) + " " + first.group(2) + " "
+        if part.casefold().startswith(prefix.casefold()):
+            return part[len(prefix):].rstrip(".!?")
+    return part.rstrip(".!?")
+
+
 def check(reference: str, answer: str) -> list[dict]:
     """Check each answer sentence against original reference sentences."""
     source = sentences(reference)
@@ -147,12 +157,15 @@ def check(reference: str, answer: str) -> list[dict]:
         parts = components(claim)
         matched = []
         conflicts = []
+        unverified = []
         for part in parts:
             comparisons = [(s, relation(part, s)) for s in source]
             supported = [s for s, verdict in comparisons if verdict == "SUPPORTED"]
             contradicted = [s for s, verdict in comparisons if verdict == "CONTRADICTED"]
             matched.append(supported)
             conflicts.extend(contradicted)
+            if not supported and not contradicted:
+                unverified.append(component_label(part, claim))
         if conflicts:
             verdict = "CONTRADICTED"
             evidence = [s for s in source if s in conflicts or any(s in m for m in matched)]
@@ -164,13 +177,17 @@ def check(reference: str, answer: str) -> list[dict]:
         elif any(matched):
             verdict = "PARTIAL"
             evidence = [s for s in source if any(s in m for m in matched)]
-            explanation = "The reference explicitly supports a factual component; another component remains unverified."
+            explanation = ("The reference explicitly supports a factual component. Unverified: "
+                           + ", ".join(unverified) + ".")
         else:
             verdict = "UNSUPPORTED"
             evidence = closest_evidence(claim, source)
             shared = any(content(claim) & content(s) for s in source)
             explanation = (missing_explanation(claim, source) if shared
                            else "No relevant evidence was found in the reference.")
-        results.append({"claim": claim, "verdict": verdict, "evidence": evidence,
-                        "explanation": explanation, "coverage": coverage(claim, evidence)})
+        result = {"claim": claim, "verdict": verdict, "evidence": evidence,
+                  "explanation": explanation, "coverage": coverage(claim, evidence)}
+        if verdict == "PARTIAL":
+            result["unverified"] = unverified
+        results.append(result)
     return results

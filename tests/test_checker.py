@@ -31,6 +31,8 @@ class CheckerTests(unittest.TestCase):
                               "The library has 12 study rooms and a café.")
         self.assertEqual(result["verdict"], "PARTIAL")
         self.assertIn("The library has 12 study rooms.", result["evidence"])
+        self.assertEqual(result["unverified"], ["a café"])
+        self.assertIn("a café", result["explanation"])
 
     def test_topical_similarity_is_not_partial(self):
         result = self.verdict("The library opened in 2018.", "The library employs 50 people.")
