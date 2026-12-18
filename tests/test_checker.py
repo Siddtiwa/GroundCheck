@@ -1,6 +1,6 @@
 import unittest
 
-from checker import check
+from checker import check, coverage
 
 
 class CheckerTests(unittest.TestCase):
@@ -43,6 +43,13 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual(result["evidence"], [])
         self.assertIn("no relevant", result["explanation"].lower())
 
+    def test_topic_only_overlap_returns_no_evidence(self):
+        reference = ("The library opened in 2018. The library has 12 study rooms. "
+                     "The library is free.")
+        result = self.verdict(reference, "The library employs 50 people.")
+        self.assertEqual(result["evidence"], [])
+        self.assertIn("employs, 50, people", result["explanation"])
+
     def test_different_properties_do_not_contradict(self):
         result = self.verdict("The library opened in 2018.", "The library expanded in 2022.")
         self.assertEqual(result["verdict"], "UNSUPPORTED")
@@ -62,9 +69,11 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual(result["verdict"], "UNSUPPORTED")
 
     def test_overlap_is_not_proof(self):
-        result = self.verdict("The museum employs the library.",
-                              "The library employs the museum.")
-        self.assertEqual(result["coverage"], 1)
+        reference = "The museum employs the library."
+        claim = "The library employs the museum."
+        result = self.verdict(reference, claim)
+        self.assertEqual(coverage(claim, [reference]), 1)
+        self.assertEqual(result["coverage"], 0)
         self.assertEqual(result["verdict"], "UNSUPPORTED")
 
     def test_signed_values_are_not_identical(self):

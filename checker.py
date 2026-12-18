@@ -50,6 +50,30 @@ def coverage(claim: str, evidence: list[str]) -> float:
     return len(terms & found) / len(terms) if terms else 0.0
 
 
+def closest_evidence(claim: str, source: list[str]) -> list[str]:
+    """Choose one sentence using shared content words outside the document topic."""
+    if not source:
+        return []
+    counts = {}
+    for sentence in source:
+        for word in content(sentence):
+            counts[word] = counts.get(word, 0) + 1
+    topic = {word for word, count in counts.items() if count > len(source) / 2}
+    terms = content(claim) - topic
+    best = max(source, key=lambda sentence: len(terms & content(sentence)))
+    return [best] if terms & content(best) else []
+
+
+def missing_explanation(claim: str, source: list[str]) -> str:
+    """Describe absent words separately from insufficient factual evidence."""
+    found = set().union(*(content(sentence) for sentence in source))
+    missing = list(dict.fromkeys(word for word in words(claim)
+                                 if word in content(claim) and word not in found))
+    if missing:
+        return "Evidence is insufficient. No reference sentence mentions: " + ", ".join(missing) + "."
+    return "Relevant words appear, but the evidence is insufficient to establish the claim."
+
+
 def fact(sentence: str):
     """Parse a limited subject/verb/complement pattern, retaining context."""
     match = _VERB.fullmatch(sentence.strip().rstrip(".!?"))
@@ -114,7 +138,6 @@ def check(reference: str, answer: str) -> list[dict]:
     source = sentences(reference)
     results = []
     for claim in claims(answer):
-        relevant = [s for s in source if content(claim) & content(s)]
         exact = [s for s in source if words(claim) == words(s) and words(claim)]
         if exact:
             results.append({"claim": claim, "verdict": "SUPPORTED", "evidence": exact,
@@ -144,9 +167,10 @@ def check(reference: str, answer: str) -> list[dict]:
             explanation = "The reference explicitly supports a factual component; another component remains unverified."
         else:
             verdict = "UNSUPPORTED"
-            evidence = relevant
-            explanation = ("Relevant words appear, but the evidence is insufficient to establish the claim."
-                           if relevant else "No relevant evidence was found in the reference.")
+            evidence = closest_evidence(claim, source)
+            shared = any(content(claim) & content(s) for s in source)
+            explanation = (missing_explanation(claim, source) if shared
+                           else "No relevant evidence was found in the reference.")
         results.append({"claim": claim, "verdict": verdict, "evidence": evidence,
                         "explanation": explanation, "coverage": coverage(claim, evidence)})
     return results
