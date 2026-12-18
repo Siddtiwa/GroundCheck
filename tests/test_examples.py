@@ -15,6 +15,15 @@ EXPECTED = {
 
 
 class ExampleTests(unittest.TestCase):
+    def test_refunds_observed_verdicts(self):
+        folder = ROOT / "examples" / "refunds"
+        results = check((folder / "reference.txt").read_text(encoding="utf-8"),
+                        (folder / "answer.txt").read_text(encoding="utf-8"))
+        # Observed baseline, including the incorrect warranty contradiction.
+        self.assertEqual([r["verdict"] for r in results],
+                         ["SUPPORTED", "SUPPORTED", "CONTRADICTED",
+                          "CONTRADICTED", "CONTRADICTED", "CONTRADICTED"])
+
     def test_examples(self):
         for name, expected in EXPECTED.items():
             with self.subTest(name=name):
