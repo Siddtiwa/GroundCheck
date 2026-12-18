@@ -28,7 +28,8 @@ def claims(text: str) -> list[str]:
                 result.extend([parts[0] + ".", second + "."])
                 continue
             if re.match(r"^(opened|closed|expanded|employs|has|is)\s+", second, re.I):
-                result.extend([parts[0] + ".", " ".join(first[0]) + " " + second + "."])
+                subject = _VERB.fullmatch(parts[0].strip()).group(1)
+                result.extend([parts[0] + ".", subject + " " + second + "."])
                 continue
         result.append(sentence)
     return result

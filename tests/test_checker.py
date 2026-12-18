@@ -81,6 +81,11 @@ class CheckerTests(unittest.TestCase):
                         "The museum opened in 2015 and closed in 2021.")
         self.assertEqual([r["verdict"] for r in results], ["SUPPORTED", "SUPPORTED"])
 
+    def test_shared_subject_preserves_original_case(self):
+        results = check("NASA opened in 2015. NASA closed in 2021.",
+                        "NASA opened in 2015 and closed in 2021.")
+        self.assertEqual(results[1]["claim"], "NASA closed in 2021.")
+
     def test_sentence_extraction_and_determinism(self):
         reference = "The garden opened in 2020. The garden is free."
         answer = "The garden opened in 2020. The garden is free."
